@@ -95,6 +95,9 @@ RewriteCond %{QUERY_STRING} ^$
 RewriteCond %{HTTP_COOKIE} !wordpress_logged_in
 RewriteRule ^$ /index.html [L]
 </IfModule>
+
+# Custom 404 — redirect broken/unbuilt links to coming-soon page
+ErrorDocument 404 /pages/coming-soon.html
 # END PresidentSiteHTML
 
 HTACCESS_RULE
