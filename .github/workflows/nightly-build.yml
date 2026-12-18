@@ -1,0 +1,29 @@
+name: Nightly Build & Deploy
+
+on:
+  schedule:
+    # 5:00 AM Pacific (12:00 UTC in winter, 13:00 UTC in summer)
+    - cron: '0 13 * * *'
+  workflow_dispatch: # manual trigger from GitHub UI
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build site
+        run: node scripts/build.mjs
+
+      - name: Deploy via FTP
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+        run: bash scripts/deploy.sh
