@@ -153,6 +153,13 @@ function categoriesToTopic(catNames) {
   return 'culture-wisdom'; // default
 }
 
+function overviewShortTitle(fullTitle) {
+  // "261204 - Life, Marriage, and Family - Overview 22" → "Life, Marriage, and Family"
+  let t = fullTitle.replace(/^\d{6}\s*[-–—]\s*/, '');   // strip date prefix
+  t = t.replace(/\s*[-–—]\s*Overview\s*\d+\s*$/i, ''); // strip "- Overview N"
+  return t.trim() || fullTitle;
+}
+
 function getExcerpt(post, maxLen = 200) {
   let text = '';
   if (post.excerpt?.rendered) {
@@ -205,7 +212,7 @@ document.querySelectorAll('.nav a').forEach(function(a){a.addEventListener('clic
 
 // --- Article page generator ---
 
-function generateArticlePage(post, catNames, topic) {
+function generateArticlePage(post, catNames, topic, prevOverview, nextOverview) {
   const title = decodeEntities(post.title?.rendered || 'Untitled');
   const date = formatDate(post.date);
   const content = post.content?.rendered || '';
@@ -221,6 +228,7 @@ function generateArticlePage(post, catNames, topic) {
 <meta name="description" content="${escapeHtml(getExcerpt(post, 160))}">
 <meta property="og:title" content="${escapeHtml(title)}">
 <meta property="og:type" content="article">
+${wpLink ? `<link rel="canonical" href="${wpLink}">` : ''}
 ${FONTS}
 ${GA_SNIPPET}
 <style>
@@ -248,6 +256,10 @@ ${FOOTER_CSS}
 .article-nav .wrap{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px}
 .back-link{font-weight:600;font-size:.9rem;color:var(--accent)}
 .wp-link{font-size:.8rem;color:var(--muted-fg)}
+.nav-prev,.nav-next{display:flex;flex-direction:column;gap:4px;text-decoration:none!important;max-width:45%}
+.nav-prev{align-items:flex-start}.nav-next{align-items:flex-end;text-align:right}
+.nav-label{font-size:.75rem;color:var(--muted-fg);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.nav-title{font-weight:600;font-size:.9rem;color:var(--accent)}.nav-title:hover{text-decoration:underline}
 ${RESPONSIVE_CSS}
 </style>
 </head>
@@ -272,12 +284,23 @@ ${headerHtml('..')}
   </div>
 </main>
 
-<div class="article-nav">
+${prevOverview || nextOverview ? `<div class="article-nav">
+  <div class="wrap">
+    ${prevOverview ? `<a href="/articles/${prevOverview.slug}.html" class="nav-prev">
+      <span class="nav-label">&larr; Previous position</span>
+      <span class="nav-title">${escapeHtml(overviewShortTitle(decodeEntities(prevOverview.title?.rendered || '')))}</span>
+    </a>` : `<a href="/pages/articles.html" class="back-link">&larr; All Articles</a>`}
+    ${nextOverview ? `<a href="/articles/${nextOverview.slug}.html" class="nav-next">
+      <span class="nav-label">Next position &rarr;</span>
+      <span class="nav-title">${escapeHtml(overviewShortTitle(decodeEntities(nextOverview.title?.rendered || '')))}</span>
+    </a>` : ''}
+  </div>
+</div>` : `<div class="article-nav">
   <div class="wrap">
     <a href="/pages/articles.html" class="back-link">&larr; All Articles</a>
     ${wpLink ? `<a href="${wpLink}" class="wp-link" target="_blank">View on WordPress</a>` : ''}
   </div>
-</div>
+</div>`}
 
 ${footerHtml()}
 ${MENU_JS}
@@ -482,6 +505,30 @@ async function main() {
     writeFileSync(join(ARTICLES_DIR, `${slug}.html`), html);
   }
   console.log(`  Generated ${posts.length} article pages\n`);
+
+  // Re-generate overview pages with prev/next navigation
+  const overviewPosts = posts
+    .filter(p => /overview-\d+$/.test(p.slug))
+    .map(p => {
+      const num = parseInt(p.slug.match(/overview-(\d+)$/)?.[1] || '0');
+      return { ...p, overviewNum: num };
+    })
+    .sort((a, b) => a.overviewNum - b.overviewNum);
+
+  if (overviewPosts.length > 1) {
+    console.log(`Adding prev/next nav to ${overviewPosts.length} overview pages...`);
+    for (let i = 0; i < overviewPosts.length; i++) {
+      const post = overviewPosts[i];
+      const prev = overviewPosts[(i - 1 + overviewPosts.length) % overviewPosts.length];
+      const next = overviewPosts[(i + 1) % overviewPosts.length];
+      const slug = post.slug || `post-${post.id}`;
+      const catNames = (post.categories || []).map(id => catMap[id]?.name).filter(Boolean);
+      const topic = categoriesToTopic(catNames);
+      const html = generateArticlePage(post, catNames, topic, prev, next);
+      writeFileSync(join(ARTICLES_DIR, `${slug}.html`), html);
+    }
+    console.log(`  Done\n`);
+  }
 
   // Generate articles listing page
   console.log('Generating articles listing page...');

@@ -130,8 +130,8 @@
   - **Moral Principles** (1)
   - **Morality**
   - **Religion**
-- **Politics** (163)
-  - **Christianity in Politics** (61)
+- **Politics** (427)
+  - **Christianity in Politics** (64)
   - **Conspiracies** (2)
     - **Bilderberger, CFR**
     - **Cancelling**
@@ -226,4 +226,4 @@
     - **Sikhism**
     - **Yoga**
     - **Zoroaster**
-- **Uncategorized** (5)
+- **Uncategorized** (23)
